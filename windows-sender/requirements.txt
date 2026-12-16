@@ -1,0 +1,3 @@
+pyusb>=1.2.1
+libusb-package>=1.0.26
+zeroconf>=0.132

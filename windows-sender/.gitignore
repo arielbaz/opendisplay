@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+ffmpeg.exe
+ffmpeg
+*.exe
+.DS_Store
+
+go/assets/
+*.zip

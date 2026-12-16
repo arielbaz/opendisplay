@@ -1,0 +1,49 @@
+name: build-windows-exe
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Install dependencies and PyInstaller
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Run unit tests
+        run: python -m unittest tests.test_sender -v
+
+      - name: Copy ffmpeg.exe next to the script
+        shell: pwsh
+        run: Copy-Item (Get-Command ffmpeg).Source -Destination .\ffmpeg.exe
+
+      - name: Build single-file exe (ffmpeg and libusb bundled)
+        run: >
+          python -m PyInstaller --onefile --console --name OpenDisplaySender
+          --add-binary "ffmpeg.exe;."
+          --collect-binaries libusb_package
+          --hidden-import usb.backend.libusb1
+          opendisplay_sender.py
+
+      - name: Stage release files
+        shell: pwsh
+        run: Copy-Item install_autostart.ps1, install_virtual_display.ps1 -Destination dist\
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenDisplaySender-windows
+          path: |
+            dist/OpenDisplaySender.exe
+            dist/install_autostart.ps1
+            dist/install_virtual_display.ps1
