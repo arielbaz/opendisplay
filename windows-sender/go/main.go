@@ -368,6 +368,16 @@ func openTransport(c config) (net.Conn, string, error) {
 		}
 		errs = append(errs, "adb: "+err.Error())
 	}
+	if c.transport == "auto" || c.transport == "aoa" {
+		cn, err := openAOA(6 * time.Second)
+		if err == nil {
+			return cn, "usb", nil
+		}
+		if c.transport == "aoa" {
+			return nil, "", err
+		}
+		errs = append(errs, "usb: "+err.Error())
+	}
 	if c.transport == "auto" || c.transport == "wifi" {
 		if c.wifi != "" {
 			h, p, ok := strings.Cut(c.wifi, ":")
@@ -515,6 +525,8 @@ func runSession(conn net.Conn, name string, c config) error {
 	}
 	rw, rh = override(rw, rh)
 	logf("receiver connecté via %s : %dx%d", name, rw, rh)
+	setTrayStatus(fmt.Sprintf("connecté (%s, %dx%d)", name, rw, rh))
+	defer setTrayStatus("en attente du téléphone ou du Mac")
 	if err := l.sendJSON(map[string]any{"type": "welcome", "pv": 3, "min": 1}); err != nil {
 		return err
 	}
@@ -670,7 +682,7 @@ func runSession(conn net.Conn, name string, c config) error {
 
 func main() {
 	var c config
-	flag.StringVar(&c.transport, "transport", "auto", "auto|tcp|wifi")
+	flag.StringVar(&c.transport, "transport", "auto", "auto|aoa|tcp|wifi")
 	flag.StringVar(&c.host, "host", "127.0.0.1", "hôte du tunnel adb")
 	flag.IntVar(&c.port, "port", 19000, "port local du tunnel adb")
 	flag.StringVar(&c.wifi, "wifi", "", "IP[:port] du téléphone (sinon découverte Bonjour)")
@@ -695,8 +707,11 @@ func main() {
 		return
 	}
 	toolsDir = extractTools()
+	startTray(nil)
+	loadMode(c.transport)
 
 	for {
+		c.transport = getMode()
 		conn, name, err := openTransport(c)
 		if err == nil {
 			err = runSession(conn, name, c)
